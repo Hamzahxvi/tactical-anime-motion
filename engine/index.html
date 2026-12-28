@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
+  <title>tactical-anime-motion</title>
+  <style>
+    :root {
+      --bg: #111317;
+      --surface: #1A1E24;
+      --ink: #ECEEF1;
+      --muted: #8F98A3;
+      --accent: #FFD84A;
+      --accent-ink: #111317;
+      --hairline: rgba(236, 238, 241, 0.16);
+      --blueprint-stroke: #ECEEF1;
+      --blueprint-opacity: 0.11;
+      --drop-shadow: rgba(255, 216, 74, 0.22);
+      --font-display: 'Helvetica Neue', Arial, sans-serif;
+      --font-mono: 'Courier New', monospace;
+      --font-body: system-ui, sans-serif;
+
+      /* TikTok 9:16 Safe Zone (1080x1920) */
+      --safe-top: 220px;
+      --safe-bottom: 420px;
+      --safe-right: 160px;
+      --safe-left: 60px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #root {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* LAYER 1: Sculta Blueprint Grid */
+    #layer-blueprint {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .drafting-grid {
+      position: absolute;
+      inset: -40px;
+      background-image:
+        linear-gradient(to right, var(--hairline) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--hairline) 1px, transparent 1px);
+      background-size: 90px 90px;
+      opacity: 0.35;
+    }
+
+    #blueprint-svg-wrap {
+      position: absolute;
+      inset: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--blueprint-stroke);
+      opacity: var(--blueprint-opacity);
+    }
+
+    #blueprint-svg-wrap svg {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    #blueprint-svg-wrap svg * {
+      stroke: var(--blueprint-stroke) !important;
+      fill: none !important;
+    }
+
+    /* LAYER 2: 3D Sculta Stage */
+    #layer-3d {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #stage-3d {
+      display: block;
+      width: 1080px;
+      height: 1920px;
+    }
+
+    /* LAYER 3: 2D Character PNG */
+    #layer-character {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #character-img {
+      display: none;
+      max-width: 960px;
+      max-height: 1360px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      transform-origin: 50% 65%;
+      filter: drop-shadow(0 18px 28px var(--drop-shadow));
+      will-change: transform, opacity;
+    }
+
+    /* LAYER 4: Tactical HUD & Captions inside TikTok Safe Zone */
+    #layer-hud {
+      position: absolute;
+      top: var(--safe-top);
+      right: var(--safe-right);
+      bottom: var(--safe-bottom);
+      left: var(--safe-left);
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .hud-top {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hud-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--hairline);
+      padding-bottom: 10px;
+      font-family: var(--font-mono);
+      font-size: 18px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .hud-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+    }
+
+    .hud-accent-pip {
+      width: 10px;
+      height: 10px;
+      background: var(--accent);
+      display: inline-block;
+    }
+
+    .hud-handle {
+      color: var(--muted);
+      font-size: 16px;
+      letter-spacing: 0.08em;
+    }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-left: 18px;
+      border-left: 4px solid var(--accent);
+    }
+
+    #hud-title {
+      font-family: var(--font-display);
+      font-size: 62px;
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-transform: uppercase;
+    }
+
+    #hud-subtitle {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 1.24;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .hud-middle {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding-bottom: 24px;
+      gap: 16px;
+    }
+
+    .beat-card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-left: 4px solid var(--accent);
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .beat-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 17px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    #beat-headline {
+      font-family: var(--font-display);
+      font-size: 40px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .stat-row {
+      display: none;
+      align-items: baseline;
+      justify-content: space-between;
+      border-top: 1px solid var(--hairline);
+      padding-top: 12px;
+      gap: 16px;
+    }
+
+    .stat-row.is-visible {
+      display: flex;
+    }
+
+    #stat-label {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    #stat-value {
+      font-family: var(--font-mono);
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+
+    /* Format-specific structural accents */
+    #root[data-format="versus"] .beat-card {
+      border-left: 4px solid var(--accent);
+      border-right: 4px solid var(--ink);
+    }
+
+    #root[data-format="brief"] .beat-card {
+      background: rgba(17, 19, 23, 0.92);
+    }
+
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Clean 3-5 word phrase captions inside TikTok safe zone */
+    #caption-box {
+      min-height: 98px;
+      display: flex;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--hairline);
+      padding: 18px 22px;
+    }
+
+    #caption-text {
+      font-family: var(--font-display);
+      font-size: 38px;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    #caption-text .word-active {
+      color: var(--accent);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      background: var(--hairline);
+      position: relative;
+      overflow: hidden;
+    }
+
+    #progress-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--accent);
+    }
+
+    /* Red TikTok Safe-Zone Debug Overlay (off by default, enabled via ?safezone=1) */
+    #safezone-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 99;
+      pointer-events: none;
+    }
+
+    #safezone-overlay.is-active {
+      display: block;
+    }
+
+    .sz-mask {
+      position: absolute;
+      background: rgba(255, 38, 38, 0.22);
+    }
+
+    .sz-top {
+      top: 0; left: 0; right: 0; height: var(--safe-top);
+      border-bottom: 2px dashed #FF2626;
+    }
+    .sz-bottom {
+      bottom: 0; left: 0; right: 0; height: var(--safe-bottom);
+      border-top: 2px dashed #FF2626;
+    }
+    .sz-left {
+      top: var(--safe-top); bottom: var(--safe-bottom); left: 0; width: var(--safe-left);
+      border-right: 2px dashed #FF2626;
+    }
+    .sz-right {
+      top: var(--safe-top); bottom: var(--safe-bottom); right: 0; width: var(--safe-right);
+      border-left: 2px dashed #FF2626;
+    }
+
+    .sz-label {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: #FFFFFF;
+      background: rgba(200, 20, 20, 0.88);
+      padding: 4px 10px;
+      letter-spacing: 0.08em;
+    }
+
+    .sz-label-top { top: 180px; left: 68px; }
+    .sz-label-bottom { bottom: 382px; left: 68px; }
+    .sz-label-right { top: 940px; right: 14px; writing-mode: vertical-rl; }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+  <div
+    id="root"
+    class="clip"
+    data-composition-id="root"
+    data-width="1080"
+    data-height="1920"
+    data-fps="30"
+    data-duration="5"
+    data-format="dossier"
+  >
+    <!-- Layer 1: Sculta Blueprint Grid -->
+    <div id="layer-blueprint" data-layout-ignore data-layout-allow-occlusion>
+      <div class="drafting-grid"></div>
+      <div id="blueprint-svg-wrap" data-layout-ignore data-layout-allow-occlusion></div>
+    </div>
+
+    <!-- Layer 2: 3D Sculta Stage -->
+    <div id="layer-3d">
+      <canvas id="stage-3d" width="1080" height="1920"></canvas>
+    </div>
+
+    <!-- Layer 3: 2D Character PNG -->
+    <div id="layer-character">
+      <img id="character-img" alt="Character portrait" />
+    </div>
+
+    <!-- Layer 4: HUD + Captions inside TikTok Safe Zone -->
+    <div id="layer-hud">
+      <header class="hud-top">
+        <div class="hud-meta-row" data-layout-ignore>
+          <span class="hud-tag">
+            <span class="hud-accent-pip"></span>
+            <span id="hud-theme-label" data-layout-ignore>RHODES ISLAND // TACTICAL</span>
+          </span>
+          <span id="hud-handle" class="hud-handle" data-layout-ignore>@Giornalo Cavallo</span>
+        </div>
+        <div class="title-block">
+          <h1 id="hud-title">TACTICAL DOSSIER</h1>
+          <p id="hud-subtitle">OPERATIONAL BRIEFING</p>
+        </div>
+      </header>
+
+      <main class="hud-middle">
+        <section id="beat-card" class="beat-card">
+          <div class="beat-header-row" data-layout-ignore>
+            <span id="beat-index" data-layout-ignore>BEAT 01 / 03</span>
+            <span id="beat-format-tag" data-layout-ignore>DOSSIER</span>
+          </div>
+          <h2 id="beat-headline">SYSTEM INITIALIZED</h2>
+          <div id="stat-row" class="stat-row">
+            <span id="stat-label" data-layout-ignore>METRIC</span>
+            <span id="stat-value">--</span>
+          </div>
+        </section>
+      </main>
+
+      <footer class="hud-bottom">
+        <div id="caption-box">
+          <p id="caption-text"></p>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill"></div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Optional Red TikTok Safe-Zone Debug Overlay -->
+    <div id="safezone-overlay" aria-hidden="true">
+      <div class="sz-mask sz-top"></div>
+      <div class="sz-mask sz-bottom"></div>
+      <div class="sz-mask sz-left"></div>
+      <div class="sz-mask sz-right"></div>
+      <span class="sz-label sz-label-top">TIKTOK TOP SAFE ZONE (220px)</span>
+      <span class="sz-label sz-label-bottom">TIKTOK BOTTOM SAFE ZONE (420px)</span>
+      <span class="sz-label sz-label-right">RIGHT UI (160px)</span>
+    </div>
+
+    <!-- Voiceover Audio Track -->
+    <audio id="voice-track" src="/project/media/voice.wav" data-start="0" data-duration="5" data-volume="1"></audio>
+  </div>
+
+  <script type="module" src="/engine/stage.js"></script>
+</body>
+</html>

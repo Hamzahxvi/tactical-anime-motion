@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/giornalo-cavallo/tactical-anime-motion/schemas/brief.schema.json",
+  "title": "Tactical Anime Motion Brief",
+  "description": "Strict data contract for generating 9:16 anti-slop motion graphics compositions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "theme",
+    "format",
+    "title",
+    "subtitle",
+    "sculta_prop",
+    "camera_preset",
+    "tts_provider",
+    "beats"
+  ],
+  "properties": {
+    "theme": {
+      "type": "string",
+      "enum": ["arknights", "fgo", "anime"],
+      "description": "Visual theme token set from engine/themes.json."
+    },
+    "format": {
+      "type": "string",
+      "enum": ["dossier", "versus", "brief"],
+      "description": "Layout grammar for the composition."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "pattern": "^[^\\p{Extended_Pictographic}]+$",
+      "description": "Main headline (max 24 chars, no emojis)."
+    },
+    "subtitle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 48,
+      "pattern": "^[^\\p{Extended_Pictographic}]+$",
+      "description": "Secondary descriptor (max 48 chars, no emojis)."
+    },
+    "sculta_prop": {
+      "type": "string",
+      "enum": [
+        "originium-prism",
+        "saint-graph-frame",
+        "tactical-monolith",
+        "summoning-ring",
+        "custom"
+      ],
+      "description": "Parametric Sculta 3D prop to compile and stage."
+    },
+    "camera_preset": {
+      "type": "string",
+      "enum": ["orbit-slow", "push-in", "low-hero"],
+      "description": "Deterministic Three.js camera trajectory."
+    },
+    "tts_provider": {
+      "type": "string",
+      "enum": ["kokoro", "chirp3", "gemini-lite", "gemini"],
+      "description": "Voice synthesis provider used by scripts/voice.py."
+    },
+    "creator_handle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "default": "@Giornalo Cavallo",
+      "description": "Optional subtle HUD attribution handle."
+    },
+    "custom_accent_hex": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "Optional power-user override for the theme accent hex color."
+    },
+    "custom_glb_path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional power-user path to a custom .glb file when sculta_prop is 'custom'."
+    },
+    "bgm_path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional path to a local background music file."
+    },
+    "character_png": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional path to a transparent-background 2D character PNG."
+    },
+    "beats": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "headline", "spoken_text"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[a-z0-9][a-z0-9-_]*$",
+            "description": "Lowercase slug identifying this beat."
+          },
+          "headline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 28,
+            "pattern": "^[^\\p{Extended_Pictographic}]+$",
+            "description": "On-screen beat header (max 28 chars, no emojis)."
+          },
+          "stat_label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "description": "Optional tactical readout label (e.g., 'DP COST', 'NP GAIN')."
+          },
+          "stat_value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "description": "Optional tactical readout value (e.g., '24', '0.86%')."
+          },
+          "spoken_text": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 260,
+            "description": "Voiceover line for this beat (10-260 chars)."
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "sculta_prop": { "const": "custom" } },
+        "required": ["sculta_prop"]
+      },
+      "then": {
+        "required": ["custom_glb_path"]
+      }
+    }
+  ]
+}

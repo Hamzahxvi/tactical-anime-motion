@@ -1,0 +1,31 @@
+{
+  "name": "tactical-anime-motion",
+  "version": "1.0.0",
+  "description": "Cross-platform anti-slop 9:16 TikTok motion graphics engine for Arknights, Fate/Grand Order, and anime dossiers using HyperFrames, Three.js, Sculta 3D, and voice-synced captions.",
+  "type": "module",
+  "license": "MIT",
+  "author": "@Giornalo Cavallo",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "doctor": "node scripts/doctor.mjs",
+    "demo": "node scripts/demo.mjs",
+    "prep": "node scripts/run_python.mjs scripts/prep_media.py",
+    "voice": "node scripts/run_python.mjs scripts/voice.py",
+    "props": "node scripts/build_props.mjs",
+    "qa": "node scripts/qa.mjs",
+    "preview": "node scripts/render.mjs preview",
+    "draft": "node scripts/render.mjs --quality draft",
+    "render": "node scripts/render.mjs --quality delivery"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "gsap": "^3.12.7",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "hyperframes": "^0.10.79",
+    "sculta-3d": "latest"
+  }
+}

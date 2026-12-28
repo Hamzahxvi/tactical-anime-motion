@@ -1,0 +1,15 @@
+# Originium Prism — faceted hexagonal tactical crystal monolith
+# Watertight manifold geometry for Arknights dossiers
+
+_outer = cyl(0.95, 2.8, segs=6)
+_top_cap = cone(0.95, 0.08, 0.78, segs=6) | move(0, 0, 1.79)
+_bot_cap = cone(0.08, 0.95, 0.78, segs=6) | move(0, 0, -1.79)
+_slot_a = box(2.4, 0.22, 0.55) | move(0, 0, 0.55)
+_slot_b = box(2.4, 0.22, 0.55) | move(0, 0, -0.55)
+
+prism = _outer
+  | add(_top_cap)
+  | add(_bot_cap)
+  | cut(_slot_a)
+  | cut(_slot_b)
+  | cut(cyl(0.32, 5.2, segs=6))

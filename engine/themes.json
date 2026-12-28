@@ -1,0 +1,95 @@
+{
+  "arknights": {
+    "label": "RHODES ISLAND // TACTICAL",
+    "bg": "#111317",
+    "surface": "#1A1E24",
+    "ink": "#ECEEF1",
+    "muted": "#8F98A3",
+    "accent": "#FFD84A",
+    "accentInk": "#111317",
+    "hairline": "rgba(236, 238, 241, 0.16)",
+    "blueprintStroke": "#ECEEF1",
+    "blueprintOpacity": 0.11,
+    "dropShadowColor": "rgba(255, 216, 74, 0.22)",
+    "fontDisplay": "'Helvetica Neue', Arial, sans-serif",
+    "fontMono": "'Courier New', monospace",
+    "fontBody": "system-ui, sans-serif",
+    "material": {
+      "color": "#232830",
+      "emissive": "#292208",
+      "metalness": 0.72,
+      "roughness": 0.32
+    },
+    "wireframeAccent": "#FFD84A",
+    "lighting": {
+      "keyColor": "#FFF6D6",
+      "keyIntensity": 2.4,
+      "rimColor": "#FFD84A",
+      "rimIntensity": 1.6,
+      "fillColor": "#9BB0C9",
+      "fillIntensity": 0.9
+    }
+  },
+  "fgo": {
+    "label": "CHALDEA // SAINT GRAPH",
+    "bg": "#0B0E14",
+    "surface": "#141923",
+    "ink": "#E8E6DF",
+    "muted": "#9A9689",
+    "accent": "#D4AF37",
+    "accentInk": "#0B0E14",
+    "hairline": "rgba(212, 175, 55, 0.24)",
+    "blueprintStroke": "#D4AF37",
+    "blueprintOpacity": 0.13,
+    "dropShadowColor": "rgba(212, 175, 55, 0.24)",
+    "fontDisplay": "Georgia, 'Times New Roman', serif",
+    "fontMono": "'Courier New', monospace",
+    "fontBody": "system-ui, sans-serif",
+    "material": {
+      "color": "#1E222B",
+      "emissive": "#241B05",
+      "metalness": 0.84,
+      "roughness": 0.26
+    },
+    "wireframeAccent": "#D4AF37",
+    "lighting": {
+      "keyColor": "#FFF3D1",
+      "keyIntensity": 2.6,
+      "rimColor": "#D4AF37",
+      "rimIntensity": 1.8,
+      "fillColor": "#7B93B8",
+      "fillIntensity": 0.85
+    }
+  },
+  "anime": {
+    "label": "EDITORIAL // FRAME DOSSIER",
+    "bg": "#0F1115",
+    "surface": "#181B22",
+    "ink": "#F5F5F2",
+    "muted": "#9CA3AF",
+    "accent": "#E63946",
+    "accentInk": "#F5F5F2",
+    "hairline": "rgba(245, 245, 242, 0.16)",
+    "blueprintStroke": "#F5F5F2",
+    "blueprintOpacity": 0.1,
+    "dropShadowColor": "rgba(230, 57, 70, 0.22)",
+    "fontDisplay": "'Helvetica Neue', Arial, sans-serif",
+    "fontMono": "'Courier New', monospace",
+    "fontBody": "system-ui, sans-serif",
+    "material": {
+      "color": "#262A34",
+      "emissive": "#1C1317",
+      "metalness": 0.58,
+      "roughness": 0.38
+    },
+    "wireframeAccent": "#E63946",
+    "lighting": {
+      "keyColor": "#FFFFFF",
+      "keyIntensity": 2.3,
+      "rimColor": "#E63946",
+      "rimIntensity": 1.5,
+      "fillColor": "#A5B4CC",
+      "fillIntensity": 0.95
+    }
+  }
+}

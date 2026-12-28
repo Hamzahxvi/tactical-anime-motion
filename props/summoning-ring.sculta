@@ -1,0 +1,14 @@
+# Summoning Ring — precision concentric ring with cardinal alignment notches
+# Watertight manifold geometry for FGO / anime breakdowns
+
+_outer_ring = cyl(1.65, 0.28, segs=36) | cut(cyl(1.28, 0.8, segs=36))
+_inner_ring = cyl(1.06, 0.18, segs=36) | cut(cyl(0.84, 0.8, segs=36))
+_bridge_x = box(3.18, 0.16, 0.22)
+_bridge_y = box(0.16, 3.18, 0.22)
+
+ring = _outer_ring
+  | add(_inner_ring)
+  | add(_bridge_x)
+  | add(_bridge_y)
+  | cut(cyl(0.76, 0.9, segs=36))
+  | cut(cyl(0.1, 0.9), at=[(1.46, 0, 0), (-1.46, 0, 0), (0, 1.46, 0), (0, -1.46, 0)])
