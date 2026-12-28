@@ -63,16 +63,16 @@
     },
     "handle": {
       "type": "string",
-      "minLength": 1,
+      "minLength": 0,
       "maxLength": 32,
-      "default": "HAMZAHXVI",
-      "description": "Optional subtle top-right HUD handle or label."
+      "default": "",
+      "description": "Optional subtle top-right HUD handle or label (hidden when empty)."
     },
     "creator_handle": {
       "type": "string",
-      "minLength": 1,
+      "minLength": 0,
       "maxLength": 32,
-      "default": "HAMZAHXVI",
+      "default": "",
       "description": "Legacy alias for handle."
     },
     "custom_accent_hex": {

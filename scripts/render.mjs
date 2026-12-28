@@ -26,6 +26,7 @@ if (mode === 'preview') {
 
 let quality = 'delivery';
 let customOut = null;
+let customFps = null;
 
 for (let i = 0; i < rawArgs.length; i += 1) {
   if (rawArgs[i] === '--quality' && rawArgs[i + 1]) {
@@ -33,6 +34,9 @@ for (let i = 0; i < rawArgs.length; i += 1) {
     i += 1;
   } else if ((rawArgs[i] === '--output' || rawArgs[i] === '-o') && rawArgs[i + 1]) {
     customOut = rawArgs[i + 1];
+    i += 1;
+  } else if ((rawArgs[i] === '--fps' || rawArgs[i] === '-f') && rawArgs[i + 1]) {
+    customFps = rawArgs[i + 1];
     i += 1;
   }
 }
@@ -62,6 +66,7 @@ mkdirSync(resolve(ROOT, 'project', 'media'), { recursive: true });
 writeFileSync(qaOverlayFlag, JSON.stringify({ safezone: false }), 'utf8');
 
 const renderDur = endSec || '5';
+const renderFps = customFps || (quality === 'draft' ? '15' : '30');
 const engineHtml = readFileSync(INDEX_HTML_PATH, 'utf8').replace(
   /data-duration="[^"]*"/g,
   `data-duration="${renderDur}"`,
@@ -70,8 +75,8 @@ const engineHtml = readFileSync(INDEX_HTML_PATH, 'utf8').replace(
 let exitCode = 1;
 try {
   writeFileSync(ROOT_INDEX_TEMP, engineHtml, 'utf8');
-  const hfArgs = ['render', '--quality', quality, '-o', outPath, '--end', renderDur, '.'];
-  console.log(`[render] Rendering (${quality}, ${renderDur}s) -> ${outPath}`);
+  const hfArgs = ['render', '--quality', quality, '--fps', renderFps, '-o', outPath, '--end', renderDur, '.'];
+  console.log(`[render] Rendering (${quality}, ${renderFps}fps, ${renderDur}s) -> ${outPath}`);
   const res = runLocalBin('hyperframes', hfArgs, { stdio: 'inherit' });
   exitCode = res.status ?? 1;
 } finally {

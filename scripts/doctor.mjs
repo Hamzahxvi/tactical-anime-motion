@@ -112,7 +112,33 @@ if (scRes.status === 0) {
   });
 }
 
-// 6. .env file
+// 6. Optional Python TTS packages (Kokoro offline voiceover)
+const venvPyCandidates = IS_WIN
+  ? [resolve(ROOT, '.venv', 'Scripts', 'python.exe'), resolve(ROOT, '.venv', 'bin', 'python.exe')]
+  : [resolve(ROOT, '.venv', 'bin', 'python3'), resolve(ROOT, '.venv', 'bin', 'python')];
+const activePy = venvPyCandidates.find((p) => existsSync(p)) || (pyFound ? pyFound.cmd : null);
+if (activePy) {
+  const pyCheckArgs =
+    activePy === 'py'
+      ? ['-3', '-c', 'import soundfile; import kokoro_onnx']
+      : ['-c', 'import soundfile; import kokoro_onnx'];
+  const pyCheckAltArgs =
+    activePy === 'py'
+      ? ['-3', '-c', 'import soundfile; import kokoro']
+      : ['-c', 'import soundfile; import kokoro'];
+  const ttsOk = runCheck(activePy, pyCheckArgs).status === 0 || runCheck(activePy, pyCheckAltArgs).status === 0;
+  if (ttsOk) {
+    pass('Python TTS (Kokoro)', `ready in ${activePy.includes('.venv') ? '.venv' : activePy}`);
+  } else {
+    warn(
+      'Python TTS (Kokoro)',
+      'Not installed (npm run demo works offline with pre-baked voice; needed for npm run voice)',
+      'Create a Python 3.10/3.11 .venv and run `pip install kokoro-onnx soundfile`',
+    );
+  }
+}
+
+// 7. .env file
 const envPath = resolve(ROOT, '.env');
 if (existsSync(envPath)) {
   pass('.env', 'Found .env configuration');

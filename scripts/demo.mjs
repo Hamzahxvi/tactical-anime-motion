@@ -38,7 +38,6 @@ const sampleBrief = {
   sculta_prop: 'originium-prism',
   camera_preset: 'orbit-slow',
   tts_provider: 'kokoro',
-  handle: 'HAMZAHXVI',
   character_png: 'project/media/character.png',
   beats: [
     {

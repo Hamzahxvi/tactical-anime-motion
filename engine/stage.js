@@ -31,23 +31,92 @@ async function fetchTextWithFallback(paths) {
   return null;
 }
 
-function buildPhraseChunks(words, maxWordsPerChunk = 4) {
+const DANGLING_WORDS = new Set([
+  'to', 'of', 'in', 'on', 'at', 'by', 'for', 'the', 'a', 'an', 'and', 'or',
+  'as', 'is', 'are', 'be', 'with', 'from', 'into', 'that', 'this', 'every',
+]);
+
+function cleanWordToken(w) {
+  return String(w || '').toLowerCase().replace(/[^a-z0-9']/g, '');
+}
+
+function splitClauseBalanced(clauseWords) {
+  const n = clauseWords.length;
+  if (n === 0) return [];
+  const totalChars = clauseWords.map((w) => w.word || '').join(' ').length;
+  if (n <= 5 && totalChars <= 38) {
+    return [clauseWords];
+  }
+
+  // Choose balanced chunk count so no 1-2 word orphan chunks are produced
+  const numChunks = Math.max(2, Math.ceil(n / 5));
+  const cuts = [0];
+  for (let c = 1; c < numChunks; c += 1) {
+    let idx = Math.round((c * n) / numChunks);
+    const minIdx = cuts[c - 1] + 2;
+    const maxIdx = n - (numChunks - c) * 2;
+    idx = Math.max(minIdx, Math.min(maxIdx, idx));
+
+    // Avoid ending a chunk on a dangling short function word
+    const prevTok = cleanWordToken(clauseWords[idx - 1]?.word);
+    if (DANGLING_WORDS.has(prevTok)) {
+      if (idx - 1 >= cuts[c - 1] + 2 && n - (idx - 1) <= 5 * (numChunks - c)) {
+        idx -= 1;
+      } else if (idx + 1 <= maxIdx) {
+        idx += 1;
+      }
+    }
+    cuts.push(idx);
+  }
+  cuts.push(n);
+
+  const pieces = [];
+  for (let i = 0; i < cuts.length - 1; i += 1) {
+    const slice = clauseWords.slice(cuts[i], cuts[i + 1]);
+    if (slice.length > 0) pieces.push(slice);
+  }
+  return pieces;
+}
+
+function buildPhraseChunks(words) {
   if (!Array.isArray(words) || words.length === 0) return [];
-  const chunks = [];
+  const clauses = [];
   let current = [];
 
   for (let i = 0; i < words.length; i += 1) {
     const w = words[i];
     current.push(w);
-    const endsSentence = /[.!?;:]$/.test(w.word || '');
+    const endsClause = /[.!?;:,]$/.test(w.word || '');
     const nextPause = i + 1 < words.length && (words[i + 1].start - w.end) > 0.28;
-    if (current.length >= maxWordsPerChunk || endsSentence || nextPause || i === words.length - 1) {
-      chunks.push({
-        start: current[0].start,
-        end: current[current.length - 1].end,
-        words: current,
-      });
+    if (endsClause || nextPause || i === words.length - 1) {
+      clauses.push(current);
       current = [];
+    }
+  }
+
+  // Merge tiny 1-2 word clauses with neighbors when no long pause separates them
+  const mergedClauses = [];
+  for (const cl of clauses) {
+    if (
+      mergedClauses.length > 0 &&
+      cl.length <= 2 &&
+      mergedClauses[mergedClauses.length - 1].length <= 4 &&
+      cl[0].start - mergedClauses[mergedClauses.length - 1][mergedClauses[mergedClauses.length - 1].length - 1].end < 0.28
+    ) {
+      mergedClauses[mergedClauses.length - 1] = mergedClauses[mergedClauses.length - 1].concat(cl);
+    } else {
+      mergedClauses.push(cl);
+    }
+  }
+
+  const chunks = [];
+  for (const cl of mergedClauses) {
+    for (const piece of splitClauseBalanced(cl)) {
+      chunks.push({
+        start: piece[0].start,
+        end: piece[piece.length - 1].end,
+        words: piece,
+      });
     }
   }
   return chunks;
@@ -171,6 +240,31 @@ function ensureBoxProjectedUVs(geometry) {
   geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 }
 
+function applyCavityVertexAO(geometry) {
+  geometry.computeBoundingBox();
+  const pos = geometry.attributes.position;
+  const center = new THREE.Vector3();
+  geometry.boundingBox.getCenter(center);
+
+  let maxRadial = 0.001;
+  for (let i = 0; i < pos.count; i += 1) {
+    const r = Math.hypot(pos.getX(i) - center.x, pos.getY(i) - center.y);
+    if (r > maxRadial) maxRadial = r;
+  }
+
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 1) {
+    const r = Math.hypot(pos.getX(i) - center.x, pos.getY(i) - center.y);
+    const ratio = r / maxRadial;
+    // Recessed inner slot/bore vertices darken smoothly (0.44..1.0) to tame harsh specular glare
+    const ao = Math.min(1.0, Math.max(0.44, 0.40 + ratio * 0.65));
+    colors[i * 3] = ao;
+    colors[i * 3 + 1] = ao;
+    colors[i * 3 + 2] = ao;
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
 function buildSmoothRimGeometry(srcGeom) {
   const geom = srcGeom.clone();
   if (!geom.attributes.normal) {
@@ -275,15 +369,17 @@ async function initThreeStage(canvas, theme, brief) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(new THREE.Color(theme.bg), 0.038);
   const camera = new THREE.PerspectiveCamera(32, WIDTH / HEIGHT, 0.1, 100);
+  // Align Three.js optical center to TikTok safe-zone midpoint x = 475px (65px left of 540px)
+  camera.setViewOffset(WIDTH, HEIGHT, 65, 0, WIDTH, HEIGHT);
   camera.position.set(0, 2.45, 10.6);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
-  scene.environmentIntensity = 1.85;
+  scene.environmentIntensity = 1.65;
   pmrem.dispose();
 
-  const keyLight = new THREE.DirectionalLight(theme.lighting.keyColor, theme.lighting.keyIntensity * 1.15);
+  const keyLight = new THREE.DirectionalLight(theme.lighting.keyColor, theme.lighting.keyIntensity * 0.95);
   keyLight.position.set(4.8, 6.8, 5.5);
   scene.add(keyLight);
 
@@ -291,7 +387,7 @@ async function initThreeStage(canvas, theme, brief) {
   rimLight.position.set(-5.6, 3.4, -4.4);
   scene.add(rimLight);
 
-  const accentKick = new THREE.DirectionalLight('#C8DAFF', 0.85);
+  const accentKick = new THREE.DirectionalLight('#C8DAFF', 0.55);
   accentKick.position.set(4.2, -1.5, -3.5);
   scene.add(accentKick);
 
@@ -336,12 +432,13 @@ async function initThreeStage(canvas, theme, brief) {
   const pbrMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color(theme.material.color),
     emissive: new THREE.Color(theme.material.emissive),
-    metalness: Math.min(0.92, theme.material.metalness + 0.08),
+    metalness: Math.min(0.86, theme.material.metalness + 0.02),
     roughness: 1.0,
     roughnessMap: brushedNoiseTex,
     bumpMap: brushedNoiseTex,
     bumpScale: 0.065,
-    envMapIntensity: 2.35,
+    envMapIntensity: 1.95,
+    vertexColors: true,
     flatShading: true,
   });
 
@@ -374,6 +471,7 @@ async function initThreeStage(canvas, theme, brief) {
     });
     for (const child of meshes) {
       ensureBoxProjectedUVs(child.geometry);
+      applyCavityVertexAO(child.geometry);
       child.material = pbrMaterial;
       child.castShadow = false;
       child.receiveShadow = false;
@@ -399,6 +497,7 @@ async function initThreeStage(canvas, theme, brief) {
   } else {
     const geom = createFallbackPropGeometry(brief.sculta_prop);
     ensureBoxProjectedUVs(geom);
+    applyCavityVertexAO(geom);
     const mesh = new THREE.Mesh(geom, pbrMaterial);
     mesh.scale.setScalar(0.55);
     const fresnelShell = new THREE.Mesh(buildSmoothRimGeometry(geom), fresnelMaterial);
@@ -413,23 +512,27 @@ async function initThreeStage(canvas, theme, brief) {
 
   propGroup.position.set(0, 0.96, 0);
 
-  function renderAt(timeSec, totalDuration) {
+  function renderAt(timeSec, totalDuration, camNudge = { angle: 0, dist: 0, elev: 0 }) {
     const u = totalDuration > 0 ? Math.min(1, Math.max(0, timeSec / totalDuration)) : 0;
     const preset = brief.camera_preset || 'orbit-slow';
 
     if (preset === 'orbit-slow') {
-      const angle = 0.14 - u * 0.28;
-      const radius = 10.6;
-      camera.position.set(Math.sin(angle) * radius, 2.45 + Math.sin(u * Math.PI) * 0.22, Math.cos(angle) * radius);
+      const angle = 0.14 - u * 0.28 + camNudge.angle;
+      const radius = 10.6 + camNudge.dist;
+      camera.position.set(
+        Math.sin(angle) * radius,
+        2.45 + Math.sin(u * Math.PI) * 0.22 + camNudge.elev,
+        Math.cos(angle) * radius,
+      );
       camera.lookAt(0, 0.28, 0);
     } else if (preset === 'push-in') {
-      const z = 11.4 - u * 1.8;
-      camera.position.set(0.32 - u * 0.24, 2.35, z);
+      const z = 11.4 - u * 1.8 + camNudge.dist;
+      camera.position.set(0.32 - u * 0.24 + camNudge.angle * 2.0, 2.35 + camNudge.elev, z);
       camera.lookAt(0, 0.28, 0);
     } else if (preset === 'low-hero') {
-      const angle = 0.12 - u * 0.24;
-      const radius = 10.2 - u * 0.6;
-      camera.position.set(Math.sin(angle) * radius, 1.35 + u * 0.35, Math.cos(angle) * radius);
+      const angle = 0.12 - u * 0.24 + camNudge.angle;
+      const radius = 10.2 - u * 0.6 + camNudge.dist;
+      camera.position.set(Math.sin(angle) * radius, 1.35 + u * 0.35 + camNudge.elev, Math.cos(angle) * radius);
       camera.lookAt(0, 0.45, 0);
     }
 
@@ -471,7 +574,7 @@ async function bootstrap() {
     sculta_prop: 'originium-prism',
     camera_preset: 'orbit-slow',
     tts_provider: 'kokoro',
-    handle: 'HAMZAHXVI',
+    handle: '',
     beats: [
       { id: 'beat-1', headline: 'READY FOR BRIEF', spoken_text: 'Run npm run demo to populate project files.' },
       { id: 'beat-2', headline: 'SCULTA 3D STAGE', spoken_text: 'Parametric props compile cleanly in strict mode.' },
@@ -484,8 +587,15 @@ async function bootstrap() {
 
   rootEl.dataset.format = safeBrief.format || 'dossier';
   document.getElementById('hud-theme-label').textContent = theme.label;
-  document.getElementById('hud-handle').textContent =
-    safeBrief.handle || safeBrief.creator_handle || 'HAMZAHXVI';
+  const handleEl = document.getElementById('hud-handle');
+  const handleText = String(safeBrief.handle ?? safeBrief.creator_handle ?? '').trim();
+  if (handleText) {
+    handleEl.textContent = handleText;
+    handleEl.style.display = 'inline';
+  } else {
+    handleEl.textContent = '';
+    handleEl.style.display = 'none';
+  }
   document.getElementById('hud-title').textContent = safeBrief.title;
   document.getElementById('hud-subtitle').textContent = safeBrief.subtitle;
   document.getElementById('beat-format-tag').textContent = (safeBrief.format || 'dossier').toUpperCase();
@@ -537,7 +647,7 @@ async function bootstrap() {
           end: ((idx + 1) / Math.max(1, beats.length)) * totalDuration,
         }));
 
-  const phraseChunks = buildPhraseChunks(timings && timings.words ? timings.words : [], 4);
+  const phraseChunks = buildPhraseChunks(timings && timings.words ? timings.words : []);
 
   // Layer 2: Lightweight PBR Three.js stage
   const canvas = document.getElementById('stage-3d');
@@ -611,9 +721,11 @@ async function bootstrap() {
     }
   }
 
+  const camNudge = { angle: 0, dist: 0, elev: 0 };
+
   function renderFrameAt(t) {
     const clamped = Math.min(totalDuration, Math.max(0, t));
-    stage3d.renderAt(clamped, totalDuration);
+    stage3d.renderAt(clamped, totalDuration, camNudge);
     renderBeatAndCaptionsAt(clamped);
   }
 
@@ -632,6 +744,31 @@ async function bootstrap() {
     },
     0,
   );
+
+  // Subtle deterministic per-beat camera nudges (keeps 35-45s edits visually alive without jumpy cuts)
+  const beatCameraNudges = [
+    { angle: 0, dist: 0, elev: 0 },
+    { angle: -0.075, dist: -0.4, elev: 0.14 },
+    { angle: 0.065, dist: 0.25, elev: -0.1 },
+    { angle: -0.05, dist: -0.25, elev: 0.08 },
+    { angle: 0.07, dist: 0.15, elev: -0.06 },
+    { angle: 0, dist: -0.3, elev: 0.1 },
+  ];
+  for (let i = 1; i < beatWindows.length; i += 1) {
+    const startSec = beatWindows[i].start;
+    const target = beatCameraNudges[i % beatCameraNudges.length];
+    tl.to(
+      camNudge,
+      {
+        angle: target.angle,
+        dist: target.dist,
+        elev: target.elev,
+        duration: 0.72,
+        ease: 'power3.out',
+      },
+      startSec,
+    );
+  }
 
   // Layer 1 subtle blueprint parallax drift
   tl.fromTo(

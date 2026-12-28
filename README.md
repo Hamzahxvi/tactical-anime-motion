@@ -20,7 +20,7 @@ npm run demo
 - **`npm run doctor`** verifies Node 22+, FFmpeg, Python 3.10+, HyperFrames CLI, Sculta 3D, and `.env` (printing OS-specific fixes if anything is missing).
 - **`npm run demo`** compiles the `originium-prism` 3D prop, loads the pre-baked natural English demo voiceover, runs the full QC + TikTok safe-zone gate, and outputs:
   - `project/preview-sheet.png` — 4-frame contact sheet with the red TikTok safe-zone overlay (`x: 60..890, y: 240..1440`)
-  - `renders/demo-draft.mp4` — 1080×1920 30fps draft render with normalized `-14 LUFS` voice audio
+  - `renders/demo-draft.mp4` — 1080×1920 15fps fast draft render with normalized `-14 LUFS` voice audio
 
 ---
 
@@ -34,7 +34,7 @@ flowchart TD
     D3 --> D4["4. Stage, Lighting & Compositing<br/>Locked engine/: Three.js PBR + RoomEnvironment +<br/>brushed noise + Fresnel rim + hf-seek"]
     D4 --> D5["5. QC & Safe-Zone Desk<br/>qa.mjs: schema, 10-pattern lint, HyperFrames check,<br/>DOM bounds x:60..890 y:240..1440, preview-sheet.png"]
     D5 --> G2{"DIRECTOR GATE 2<br/>Inspect & approve preview-sheet.png"}
-    G2 -->|draft / render| D6["6. Screening & Mastering<br/>npm run draft → npm run render (1080x1920 MP4)"]
+    G2 -->|draft / render| D6["6. Screening & Mastering<br/>npm run draft (15fps) → npm run render (30fps, 1080x1920)"]
 ```
 
 ### Department Breakdown
@@ -43,7 +43,7 @@ flowchart TD
 3. **Voice & Dialogue Sync (`npm run voice`)** — Applies `assets/glossary.json` (*Arknights*/*FGO* phonetics), synthesizes WAV, runs FFmpeg loudness normalization (`-14 LUFS`) + silence trim (`<= 0.35s`), and writes word-level `project/media/timings.json` **after** audio processing so captions never desync.
 4. **Stage, Lighting & Compositing (`engine/`)** — Locked 4-layer parallax stage driven by a single paused GSAP timeline (`window.__timelines[""]` + `hf-seek`). Lightweight Three.js PBR (`ACESFilmicToneMapping`, `RoomEnvironment`, seeded Mulberry32 brushed `roughnessMap`/`bumpMap`, smooth-normal Fresnel rim, `FogExp2`, radial contact AO, `shadowMap.enabled = false`, `devicePixelRatio = 1`).
 5. **QC & Safe-Zone Desk (`npm run qa`)** — Enforces JSON Schema, 10 banned-code patterns (`requestAnimationFrame`, `Date.now(`, `Math.random(`, `shadowMap.enabled = true`, `EffectComposer`, `Reflector`, `UnrealBloomPass`, `SSAOPass`, `transmission:`, `fonts.googleapis.com`), `hyperframes lint`, `hyperframes check --json`, audio bounds (`1s–60s`), strict DOM bounding-box checks inside `x: 60..890, y: 240..1440`, and builds `project/preview-sheet.png`. Stops at **Director Gate 2**.
-6. **Screening & Mastering (`npm run preview` / `npm run draft` / `npm run render`)** — Live studio preview, fast draft MP4 (`--quality draft`), or delivery master (`--quality delivery`) at 1080×1920.
+6. **Screening & Mastering (`npm run preview` / `npm run draft` / `npm run render`)** — Live studio preview, fast draft MP4 (`--quality draft --fps 15`, 1080×1920), or delivery master (`--quality delivery --fps 30`, 1080×1920).
 
 ---
 
@@ -74,7 +74,7 @@ flowchart TD
 - **Formats:** `dossier` (operator/servant breakdown with stat bar) · `versus` (head-to-head matchup) · `brief` (tight lore/mechanics summary)
 - **Props (`props/`):** `originium-prism` · `saint-graph-frame` · `tactical-monolith` · `summoning-ring` · `custom`
 - **Safe Power-User Escape Hatches in `project/brief.json`:**
-  - `handle` — Top-right HUD handle or label (defaults to `HAMZAHXVI`)
+  - `handle` — Optional top-right HUD handle or label (empty/hidden by default for public safety)
   - `custom_accent_hex` — 6-digit hex override (e.g. `#38BDF8`)
   - `custom_glb_path` — Local `.glb` path when `sculta_prop: "custom"`
   - `bgm_path` — Optional local background music track
