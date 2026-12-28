@@ -72,6 +72,178 @@ function applyThemeTokens(theme, brief) {
   return { ...theme, accent };
 }
 
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createProceduralBrushedNoiseTexture(size = 512, seed = 0x54414d31) {
+  const rand = mulberry32(seed);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+
+  // Calibrated grayscale 46..133 (~0.18..0.52 roughness) with high-contrast brushed streaks + micro-grain
+  const rowBias = new Float32Array(size);
+  for (let y = 0; y < size; y += 1) {
+    rowBias[y] = (rand() - 0.5) * 44;
+  }
+
+  for (let y = 0; y < size; y += 1) {
+    let streak = 0;
+    for (let x = 0; x < size; x += 1) {
+      streak = streak * 0.86 + (rand() - 0.5) * 34;
+      const micro = (rand() - 0.5) * 38;
+      const val = Math.max(46, Math.min(133, Math.round(88 + rowBias[y] + streak + micro)));
+      const idx = (y * size + x) * 4;
+      data[idx] = val;
+      data[idx + 1] = val;
+      data[idx + 2] = val;
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createContactShadowTexture(size = 256) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const half = size / 2;
+  const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+  grad.addColorStop(0.0, 'rgba(0, 0, 0, 0.62)');
+  grad.addColorStop(0.45, 'rgba(0, 0, 0, 0.28)');
+  grad.addColorStop(0.78, 'rgba(0, 0, 0, 0.06)');
+  grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function ensureBoxProjectedUVs(geometry) {
+  if (geometry.attributes.uv) return;
+  if (!geometry.attributes.normal) {
+    geometry.computeVertexNormals();
+  }
+  const pos = geometry.attributes.position;
+  const norm = geometry.attributes.normal;
+  const uvs = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const nx = Math.abs(norm.getX(i));
+    const ny = Math.abs(norm.getY(i));
+    const nz = Math.abs(norm.getZ(i));
+    if (ny >= nx && ny >= nz) {
+      uvs[i * 2] = x * 0.5;
+      uvs[i * 2 + 1] = z * 0.5;
+    } else if (nx >= ny && nx >= nz) {
+      uvs[i * 2] = z * 0.5;
+      uvs[i * 2 + 1] = y * 0.5;
+    } else {
+      uvs[i * 2] = x * 0.5;
+      uvs[i * 2 + 1] = y * 0.5;
+    }
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+}
+
+function buildSmoothRimGeometry(srcGeom) {
+  const geom = srcGeom.clone();
+  if (!geom.attributes.normal) {
+    geom.computeVertexNormals();
+  }
+  const pos = geom.attributes.position;
+  const norm = geom.attributes.normal;
+  const accum = new Map();
+
+  for (let i = 0; i < pos.count; i += 1) {
+    const key = `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
+    let entry = accum.get(key);
+    if (!entry) {
+      entry = [0, 0, 0];
+      accum.set(key, entry);
+    }
+    entry[0] += norm.getX(i);
+    entry[1] += norm.getY(i);
+    entry[2] += norm.getZ(i);
+  }
+
+  const smoothNormals = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 1) {
+    const key = `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
+    const e = accum.get(key);
+    const len = Math.hypot(e[0], e[1], e[2]) || 1;
+    smoothNormals[i * 3] = e[0] / len;
+    smoothNormals[i * 3 + 1] = e[1] / len;
+    smoothNormals[i * 3 + 2] = e[2] / len;
+  }
+  geom.setAttribute('normal', new THREE.BufferAttribute(smoothNormals, 3));
+  return geom;
+}
+
+function createFresnelRimMaterial(accentHex) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(accentHex) },
+      uPower: { value: 3.2 },
+      uIntensity: { value: 0.30 },
+    },
+    vertexShader: `
+      varying vec3 vViewNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vViewNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPosition.xyz);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uPower;
+      uniform float uIntensity;
+      varying vec3 vViewNormal;
+      varying vec3 vViewDir;
+      void main() {
+        float ndotv = clamp(dot(normalize(vViewNormal), normalize(vViewDir)), 0.0, 1.0);
+        float fresnel = pow(1.0 - ndotv, uPower) * uIntensity;
+        gl_FragColor = vec4(uColor * fresnel, fresnel);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.FrontSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+}
+
 function createFallbackPropGeometry(propName) {
   if (propName === 'summoning-ring') {
     return new THREE.TorusGeometry(1.35, 0.16, 16, 48);
@@ -101,40 +273,84 @@ async function initThreeStage(canvas, theme, brief) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, WIDTH / HEIGHT, 0.1, 100);
-  camera.position.set(0, 0.6, 7.8);
+  scene.fog = new THREE.FogExp2(new THREE.Color(theme.bg), 0.038);
+  const camera = new THREE.PerspectiveCamera(32, WIDTH / HEIGHT, 0.1, 100);
+  camera.position.set(0, 2.45, 10.6);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
+  scene.environmentIntensity = 1.85;
   pmrem.dispose();
 
-  const keyLight = new THREE.DirectionalLight(theme.lighting.keyColor, theme.lighting.keyIntensity);
-  keyLight.position.set(4, 6, 5);
+  const keyLight = new THREE.DirectionalLight(theme.lighting.keyColor, theme.lighting.keyIntensity * 1.15);
+  keyLight.position.set(4.8, 6.8, 5.5);
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(theme.accent, theme.lighting.rimIntensity);
-  rimLight.position.set(-5, 2, -4);
+  const rimLight = new THREE.DirectionalLight(theme.accent, theme.lighting.rimIntensity * 1.45);
+  rimLight.position.set(-5.6, 3.4, -4.4);
   scene.add(rimLight);
+
+  const accentKick = new THREE.DirectionalLight('#C8DAFF', 0.85);
+  accentKick.position.set(4.2, -1.5, -3.5);
+  scene.add(accentKick);
 
   const fillLight = new THREE.HemisphereLight(theme.lighting.fillColor, theme.bg, theme.lighting.fillIntensity);
   scene.add(fillLight);
 
+  // Subtle floor grid dissolving smoothly into FogExp2 + radial contact shadow (fake AO)
+  const floorGrid = new THREE.GridHelper(28, 28, new THREE.Color(theme.accent), new THREE.Color('#4B5870'));
+  floorGrid.position.set(0, -0.05, 0);
+  if (Array.isArray(floorGrid.material)) {
+    floorGrid.material.forEach((m) => {
+      m.transparent = true;
+      m.opacity = 0.36;
+      m.depthWrite = false;
+      m.fog = true;
+    });
+  } else {
+    floorGrid.material.transparent = true;
+    floorGrid.material.opacity = 0.36;
+    floorGrid.material.depthWrite = false;
+    floorGrid.material.fog = true;
+  }
+  scene.add(floorGrid);
+
+  const contactShadowTex = createContactShadowTexture(256);
+  const contactShadowMat = new THREE.MeshBasicMaterial({
+    map: contactShadowTex,
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+  });
+  const contactShadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), contactShadowMat);
+  contactShadowPlane.rotation.x = -Math.PI / 2;
+  contactShadowPlane.position.set(0, -0.02, 0);
+  scene.add(contactShadowPlane);
+
   const propGroup = new THREE.Group();
   scene.add(propGroup);
+
+  const brushedNoiseTex = createProceduralBrushedNoiseTexture(512, 0x54414d31);
 
   const pbrMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color(theme.material.color),
     emissive: new THREE.Color(theme.material.emissive),
-    metalness: theme.material.metalness,
-    roughness: theme.material.roughness,
-    envMapIntensity: 1.15,
+    metalness: Math.min(0.92, theme.material.metalness + 0.08),
+    roughness: 1.0,
+    roughnessMap: brushedNoiseTex,
+    bumpMap: brushedNoiseTex,
+    bumpScale: 0.065,
+    envMapIntensity: 2.35,
+    flatShading: true,
   });
+
+  const fresnelMaterial = createFresnelRimMaterial(theme.accent);
 
   const edgeMaterial = new THREE.LineBasicMaterial({
     color: new THREE.Color(theme.accent),
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.22,
   });
 
   const loader = new GLTFLoader();
@@ -150,16 +366,25 @@ async function initThreeStage(canvas, theme, brief) {
   }
 
   if (loadedScene) {
+    const meshes = [];
     loadedScene.traverse((child) => {
       if (child.isMesh) {
-        child.material = pbrMaterial;
-        child.castShadow = false;
-        child.receiveShadow = false;
-        const edges = new THREE.EdgesGeometry(child.geometry, 28);
-        const line = new THREE.LineSegments(edges, edgeMaterial);
-        child.add(line);
+        meshes.push(child);
       }
     });
+    for (const child of meshes) {
+      ensureBoxProjectedUVs(child.geometry);
+      child.material = pbrMaterial;
+      child.castShadow = false;
+      child.receiveShadow = false;
+      const fresnelShell = new THREE.Mesh(buildSmoothRimGeometry(child.geometry), fresnelMaterial);
+      fresnelShell.renderOrder = 1;
+      child.add(fresnelShell);
+      const edges = new THREE.EdgesGeometry(child.geometry, 28);
+      const line = new THREE.LineSegments(edges, edgeMaterial);
+      line.renderOrder = 2;
+      child.add(line);
+    }
     // Normalize bounding box to fit nicely in the upper-middle stage
     const box = new THREE.Box3().setFromObject(loadedScene);
     const size = new THREE.Vector3();
@@ -167,42 +392,50 @@ async function initThreeStage(canvas, theme, brief) {
     box.getSize(size);
     box.getCenter(center);
     const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-    const normScale = 3.1 / maxDim;
+    const normScale = 1.72 / maxDim;
     loadedScene.scale.setScalar(normScale);
     loadedScene.position.sub(center.multiplyScalar(normScale));
     propGroup.add(loadedScene);
   } else {
     const geom = createFallbackPropGeometry(brief.sculta_prop);
+    ensureBoxProjectedUVs(geom);
     const mesh = new THREE.Mesh(geom, pbrMaterial);
+    mesh.scale.setScalar(0.55);
+    const fresnelShell = new THREE.Mesh(buildSmoothRimGeometry(geom), fresnelMaterial);
+    fresnelShell.renderOrder = 1;
+    mesh.add(fresnelShell);
     const edges = new THREE.EdgesGeometry(geom, 24);
-    mesh.add(new THREE.LineSegments(edges, edgeMaterial));
+    const line = new THREE.LineSegments(edges, edgeMaterial);
+    line.renderOrder = 2;
+    mesh.add(line);
     propGroup.add(mesh);
   }
 
-  propGroup.position.set(0, 0.45, 0);
+  propGroup.position.set(0, 0.96, 0);
 
   function renderAt(timeSec, totalDuration) {
     const u = totalDuration > 0 ? Math.min(1, Math.max(0, timeSec / totalDuration)) : 0;
     const preset = brief.camera_preset || 'orbit-slow';
 
     if (preset === 'orbit-slow') {
-      const angle = -0.35 + u * 0.72;
-      const radius = 7.8;
-      camera.position.set(Math.sin(angle) * radius, 0.55 + Math.sin(u * Math.PI) * 0.35, Math.cos(angle) * radius);
-      camera.lookAt(0, 0.25, 0);
+      const angle = 0.14 - u * 0.28;
+      const radius = 10.6;
+      camera.position.set(Math.sin(angle) * radius, 2.45 + Math.sin(u * Math.PI) * 0.22, Math.cos(angle) * radius);
+      camera.lookAt(0, 0.28, 0);
     } else if (preset === 'push-in') {
-      const z = 8.8 - u * 1.9;
-      camera.position.set(0.35 - u * 0.25, 0.45, z);
-      camera.lookAt(0, 0.25, 0);
+      const z = 11.4 - u * 1.8;
+      camera.position.set(0.32 - u * 0.24, 2.35, z);
+      camera.lookAt(0, 0.28, 0);
     } else if (preset === 'low-hero') {
-      const angle = -0.22 + u * 0.44;
-      const radius = 7.4 - u * 0.6;
-      camera.position.set(Math.sin(angle) * radius, -1.1 + u * 0.45, Math.cos(angle) * radius);
-      camera.lookAt(0, 0.6, 0);
+      const angle = 0.12 - u * 0.24;
+      const radius = 10.2 - u * 0.6;
+      camera.position.set(Math.sin(angle) * radius, 1.35 + u * 0.35, Math.cos(angle) * radius);
+      camera.lookAt(0, 0.45, 0);
     }
 
-    propGroup.rotation.y = 0.28 + u * 0.95;
-    propGroup.rotation.x = 0.14 + Math.sin(u * Math.PI * 2) * 0.08;
+    // Visible ~40-45 deg turn over a 5s clip (deterministic from u)
+    propGroup.rotation.y = 0.35 + u * 0.78;
+    propGroup.rotation.x = 0.14 + Math.sin(u * Math.PI * 2) * 0.06;
     renderer.render(scene, camera);
   }
 
@@ -238,7 +471,7 @@ async function bootstrap() {
     sculta_prop: 'originium-prism',
     camera_preset: 'orbit-slow',
     tts_provider: 'kokoro',
-    creator_handle: '@Giornalo Cavallo',
+    handle: 'HAMZAHXVI',
     beats: [
       { id: 'beat-1', headline: 'READY FOR BRIEF', spoken_text: 'Run npm run demo to populate project files.' },
       { id: 'beat-2', headline: 'SCULTA 3D STAGE', spoken_text: 'Parametric props compile cleanly in strict mode.' },
@@ -251,7 +484,8 @@ async function bootstrap() {
 
   rootEl.dataset.format = safeBrief.format || 'dossier';
   document.getElementById('hud-theme-label').textContent = theme.label;
-  document.getElementById('hud-handle').textContent = safeBrief.creator_handle || '@Giornalo Cavallo';
+  document.getElementById('hud-handle').textContent =
+    safeBrief.handle || safeBrief.creator_handle || 'HAMZAHXVI';
   document.getElementById('hud-title').textContent = safeBrief.title;
   document.getElementById('hud-subtitle').textContent = safeBrief.subtitle;
   document.getElementById('beat-format-tag').textContent = (safeBrief.format || 'dossier').toUpperCase();
@@ -314,8 +548,10 @@ async function bootstrap() {
   const statRowEl = document.getElementById('stat-row');
   const statLabelEl = document.getElementById('stat-label');
   const statValueEl = document.getElementById('stat-value');
+  const captionBoxEl = document.getElementById('subtitle');
   const captionTextEl = document.getElementById('caption-text');
   const progressFillEl = document.getElementById('progress-fill');
+  const firstWordStart = phraseChunks.length > 0 ? phraseChunks[0].start : 0;
 
   let lastBeatIdx = -1;
 
@@ -347,20 +583,30 @@ async function bootstrap() {
       }
     }
 
-    // Active 3-5 word phrase caption
+    // Active 3-5 word phrase caption (hidden before first spoken word timestamp)
     if (phraseChunks.length > 0) {
-      let activeChunk = phraseChunks[0];
-      for (let i = 0; i < phraseChunks.length; i += 1) {
-        if (t >= phraseChunks[i].start) activeChunk = phraseChunks[i];
+      if (t < firstWordStart) {
+        captionBoxEl.style.visibility = 'hidden';
+        captionTextEl.textContent = '';
+      } else {
+        captionBoxEl.style.visibility = 'visible';
+        let activeChunk = phraseChunks[0];
+        for (let i = 0; i < phraseChunks.length; i += 1) {
+          if (t >= phraseChunks[i].start) activeChunk = phraseChunks[i];
+        }
+        const plainLen = activeChunk.words.map((w) => w.word).join(' ').length;
+        captionTextEl.style.fontSize = plainLen > 34 ? '28px' : plainLen > 24 ? '31px' : '34px';
+        captionTextEl.innerHTML = activeChunk.words
+          .map((w) => {
+            const isCurrent = t >= w.start && t <= w.end + 0.05;
+            return `<span class="${isCurrent ? 'word-active' : ''}">${w.word}</span>`;
+          })
+          .join(' ');
       }
-      captionTextEl.innerHTML = activeChunk.words
-        .map((w) => {
-          const isCurrent = t >= w.start && t <= w.end + 0.05;
-          return `<span class="${isCurrent ? 'word-active' : ''}">${w.word}</span>`;
-        })
-        .join(' ');
     } else if (beats[activeIdx]) {
+      captionBoxEl.style.visibility = 'visible';
       const words = beats[activeIdx].spoken_text.split(/\s+/).slice(0, 5).join(' ');
+      captionTextEl.style.fontSize = words.length > 24 ? '31px' : '34px';
       captionTextEl.textContent = words;
     }
   }
@@ -412,7 +658,7 @@ async function bootstrap() {
 
   // Layer 4 crisp anti-slop entrance (80ms stagger, power3.out / expo.out)
   tl.fromTo(
-    ['.hud-meta-row', '.title-block', '#beat-card', '#caption-box'],
+    ['.hud-meta-row', '.title-block', '#beat-card'],
     { opacity: 0, y: 18 },
     {
       opacity: 1,
@@ -424,13 +670,22 @@ async function bootstrap() {
     0,
   );
 
-  // Crisp beat-change pulse (expo.out, no bounce)
+  // Reveal #subtitle only once the first spoken word begins (opacity 0 before speech)
+  tl.set('#subtitle', { opacity: 0 }, 0);
+  tl.fromTo(
+    '#subtitle',
+    { opacity: 0, y: 10 },
+    { opacity: 1, y: 0, duration: 0.25, ease: 'power3.out', immediateRender: false },
+    Math.max(0.001, firstWordStart),
+  );
+
+  // Crisp 0.25s power3.out micro-reveal on beat headline & stat bar at each beat change
   for (let i = 1; i < beatWindows.length; i += 1) {
     const startSec = beatWindows[i].start;
     tl.fromTo(
-      '#beat-card',
-      { y: 10, opacity: 0.72 },
-      { y: 0, opacity: 1, duration: 0.32, ease: 'expo.out' },
+      ['#beat-headline', '#stat-row'],
+      { y: 8, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.25, ease: 'power3.out', stagger: 0.04, immediateRender: false },
       startSec,
     );
   }

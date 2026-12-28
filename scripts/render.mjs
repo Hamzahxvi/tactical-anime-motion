@@ -61,22 +61,21 @@ const qaOverlayFlag = resolve(ROOT, 'project', 'media', 'qa_overlay.json');
 mkdirSync(resolve(ROOT, 'project', 'media'), { recursive: true });
 writeFileSync(qaOverlayFlag, JSON.stringify({ safezone: false }), 'utf8');
 
-const hfArgs = [
-  'render',
-  '-c',
-  'engine/index.html',
-  '--quality',
-  quality,
-  '-o',
-  outPath,
-];
+const renderDur = endSec || '5';
+const engineHtml = readFileSync(INDEX_HTML_PATH, 'utf8').replace(
+  /data-duration="[^"]*"/g,
+  `data-duration="${renderDur}"`,
+);
 
-if (endSec) {
-  hfArgs.push('--end', endSec);
+let exitCode = 1;
+try {
+  writeFileSync(ROOT_INDEX_TEMP, engineHtml, 'utf8');
+  const hfArgs = ['render', '--quality', quality, '-o', outPath, '--end', renderDur, '.'];
+  console.log(`[render] Rendering (${quality}, ${renderDur}s) -> ${outPath}`);
+  const res = runLocalBin('hyperframes', hfArgs, { stdio: 'inherit' });
+  exitCode = res.status ?? 1;
+} finally {
+  rmSync(ROOT_INDEX_TEMP, { force: true });
 }
-hfArgs.push('.');
 
-console.log(`[render] Rendering (${quality}) -> ${outPath}`);
-const res = runLocalBin('hyperframes', hfArgs, { stdio: 'inherit' });
-
-process.exit(res.status ?? 1);
+process.exit(exitCode);

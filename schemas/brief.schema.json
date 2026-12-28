@@ -61,12 +61,19 @@
       "enum": ["kokoro", "chirp3", "gemini-lite", "gemini"],
       "description": "Voice synthesis provider used by scripts/voice.py."
     },
+    "handle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "default": "HAMZAHXVI",
+      "description": "Optional subtle top-right HUD handle or label."
+    },
     "creator_handle": {
       "type": "string",
       "minLength": 1,
       "maxLength": 32,
-      "default": "@Giornalo Cavallo",
-      "description": "Optional subtle HUD attribution handle."
+      "default": "HAMZAHXVI",
+      "description": "Legacy alias for handle."
     },
     "custom_accent_hex": {
       "type": "string",

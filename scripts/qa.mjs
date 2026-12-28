@@ -15,7 +15,18 @@ const VOICE_WAV_PATH = resolve(ROOT, 'project', 'media', 'voice.wav');
 const TIMINGS_PATH = resolve(ROOT, 'project', 'media', 'timings.json');
 const QA_OVERLAY_FLAG = resolve(ROOT, 'project', 'media', 'qa_overlay.json');
 const QA_FRAMES_DIR = resolve(ROOT, 'project', '.qa-frames');
+const QA_ELEMENTS_JSON = resolve(QA_FRAMES_DIR, 'elements.json');
 const PREVIEW_SHEET = resolve(ROOT, 'project', 'preview-sheet.png');
+
+const SAFE_ZONE = {
+  width: 1080,
+  height: 1920,
+  top: 240,
+  left: 60,
+  right: 890,
+  bottom: 1440,
+  tolerancePx: 1.5,
+};
 
 function fail(msg) {
   console.error(`\n[QA FAIL] ${msg}`);
@@ -52,8 +63,13 @@ console.log('  [PASS] Schema validation (brief.schema.json)');
 const bannedPatterns = [
   'requestAnimationFrame',
   'Date.now(',
+  'Math.random(',
   'shadowMap.enabled = true',
   'EffectComposer',
+  'Reflector',
+  'UnrealBloomPass',
+  'SSAOPass',
+  'transmission:',
   'fonts.googleapis.com',
 ];
 const engineFiles = [
@@ -98,16 +114,20 @@ mkdirSync(resolve(ROOT, 'project', 'media'), { recursive: true });
 rmSync(QA_FRAMES_DIR, { recursive: true, force: true });
 mkdirSync(QA_FRAMES_DIR, { recursive: true });
 
+let qaError = null;
 try {
-  if (createdRootIndex) {
-    copyFileSync(INDEX_HTML_PATH, ROOT_INDEX_TEMP);
-  }
+  // Always sync fresh engine/index.html to temporary root index.html with exact timings duration
+  const engineHtml = readFileSync(INDEX_HTML_PATH, 'utf8').replace(
+    /data-duration="[^"]*"/g,
+    `data-duration="${dur}"`,
+  );
+  writeFileSync(ROOT_INDEX_TEMP, engineHtml, 'utf8');
   writeFileSync(QA_OVERLAY_FLAG, JSON.stringify({ safezone: false }), 'utf8');
 
   // 4. HyperFrames lint
   const hfLint = runLocalBin('hyperframes', ['lint', '.']);
   if (hfLint.status !== 0) {
-    fail(`hyperframes lint failed:\n${hfLint.stdout}\n${hfLint.stderr}`);
+    throw new Error(`hyperframes lint failed:\n${hfLint.stdout}\n${hfLint.stderr}`);
   }
   console.log('  [PASS] hyperframes lint');
 
@@ -124,12 +144,12 @@ try {
     // handled below
   }
   if (hfCheck.status !== 0) {
-    fail(`hyperframes check --json failed:\n${hfCheck.stdout}\n${hfCheck.stderr}`);
+    throw new Error(`hyperframes check --json failed:\n${hfCheck.stdout}\n${hfCheck.stderr}`);
   }
   const issueCount = checkJson && Array.isArray(checkJson.issues) ? checkJson.issues.length : 0;
   console.log(`  [PASS] hyperframes check --json (issues=${issueCount})`);
 
-  // 6. Generate 4-frame TikTok safe-zone contact sheet (project/preview-sheet.png)
+  // 6. Generate 4-frame TikTok safe-zone contact sheet + DOM elements bounding-box audit
   writeFileSync(QA_OVERLAY_FLAG, JSON.stringify({ safezone: true }), 'utf8');
   const snap = runLocalBin('hyperframes', [
     'snapshot',
@@ -137,17 +157,102 @@ try {
     '--no-end',
     '--at',
     sampleTimes.join(','),
+    '--elements',
+    QA_ELEMENTS_JSON,
     '--output',
     QA_FRAMES_DIR,
   ]);
   if (snap.status !== 0) {
-    fail(`hyperframes snapshot failed:\n${snap.stdout}\n${snap.stderr}`);
+    throw new Error(`hyperframes snapshot failed:\n${snap.stdout}\n${snap.stderr}`);
   }
+
+  // 7. Strict DOM bounding-box safe-zone check on top header, BEAT card, and #subtitle
+  if (!existsSync(QA_ELEMENTS_JSON)) {
+    throw new Error(`Safe-zone DOM audit failed: ${QA_ELEMENTS_JSON} was not written by hyperframes snapshot.`);
+  }
+  const elementsReport = JSON.parse(readFileSync(QA_ELEMENTS_JSON, 'utf8'));
+  const frames = Array.isArray(elementsReport)
+    ? elementsReport
+    : elementsReport.frames || elementsReport.snapshots || [];
+
+  const requiredSelectors = [
+    { name: 'top header', match: (s) => s.includes('hud-top') || s === '#hud-title' || s === '#hud-subtitle' },
+    { name: 'BEAT card', match: (s) => s.includes('beat-card') || s === '#beat-headline' || s === '#stat-value' },
+    { name: '#subtitle box', match: (s) => s === '#subtitle' || s === '#caption-text' || s.startsWith('#caption-text >') },
+  ];
+
+  let checkedCount = 0;
+  const violations = [];
+  const tol = SAFE_ZONE.tolerancePx;
+
+  for (const frame of frames) {
+    const fw = frame.width || SAFE_ZONE.width;
+    const fh = frame.height || SAFE_ZONE.height;
+    const items = frame.elements || frame.boxes || [];
+    for (const el of items) {
+      const sel = String(el.selector || el.id || '');
+      const matched = requiredSelectors.find((r) => r.match(sel));
+      if (!matched) continue;
+
+      let left = 0;
+      let top = 0;
+      let right = 0;
+      let bottom = 0;
+
+      if (Array.isArray(el.box) && el.box.length === 4) {
+        // HyperFrames elements.json format: [x1, y1, x2, y2] normalized 0..1
+        left = el.box[0] * fw;
+        top = el.box[1] * fh;
+        right = el.box[2] * fw;
+        bottom = el.box[3] * fh;
+      } else {
+        const box = el.box || el.bbox || el.rect || el;
+        const isNormalized =
+          typeof box.w === 'number' ? box.w <= 1.05 && box.h <= 1.05 : typeof box.width === 'number' && box.width <= 1.05 && box.height <= 1.05;
+        const rawX = box.x ?? box.left ?? 0;
+        const rawY = box.y ?? box.top ?? 0;
+        const rawW = box.w ?? box.width ?? 0;
+        const rawH = box.h ?? box.height ?? 0;
+        left = isNormalized ? rawX * fw : rawX;
+        top = isNormalized ? rawY * fh : rawY;
+        right = left + (isNormalized ? rawW * fw : rawW);
+        bottom = top + (isNormalized ? rawH * fh : rawH);
+      }
+
+      checkedCount += 1;
+      if (
+        left < SAFE_ZONE.left - tol ||
+        top < SAFE_ZONE.top - tol ||
+        right > SAFE_ZONE.right + tol ||
+        bottom > SAFE_ZONE.bottom + tol
+      ) {
+        violations.push(
+          `t=${frame.time ?? '?'}s ${matched.name} (${sel}): [${left.toFixed(1)}, ${top.toFixed(1)}, ${right.toFixed(1)}, ${bottom.toFixed(1)}] outside [60, 240, 890, 1440]`,
+        );
+      }
+    }
+  }
+
+  if (checkedCount === 0) {
+    throw new Error('Safe-zone DOM audit matched 0 foreground UI elements in elements.json.');
+  }
+  if (violations.length > 0) {
+    throw new Error(`TikTok safe-zone violation(s) detected:\n  - ${violations.join('\n  - ')}`);
+  }
+  console.log(
+    `  [PASS] TikTok safe-zone DOM bounds check (${checkedCount} element boxes within x:60..890, y:240..1440)`,
+  );
+} catch (err) {
+  qaError = err;
 } finally {
   writeFileSync(QA_OVERLAY_FLAG, JSON.stringify({ safezone: false }), 'utf8');
-  if (createdRootIndex) {
+  if (createdRootIndex || existsSync(ROOT_INDEX_TEMP)) {
     rmSync(ROOT_INDEX_TEMP, { force: true });
   }
+}
+
+if (qaError) {
+  fail(qaError.message);
 }
 
 // Collect the 4 captured PNG frames (excluding any hyperframes default sheet)

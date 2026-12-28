@@ -1,89 +1,114 @@
 # tactical-anime-motion
 
-Cross-platform (Windows / macOS / Linux) anti-slop **9:16 TikTok motion graphics engine** for *Arknights*, *Fate/Grand Order*, and anime editorial breakdowns. Built on **HyperFrames**, **Three.js**, **Sculta 3D**, and **voice-synced captions**.
+An **indie animation studio pipeline** for producing crisp, anti-slop **9:16 TikTok motion graphics** (*Arknights*, *Fate/Grand Order*, and anime editorial dossiers) on **Windows, macOS, and Linux**.
 
-Created by **@Giornalo Cavallo**.
+Instead of letting an AI agent improvise fragile HTML/CSS or neon-glow slop on every video, this repository locks the rendering stage, 3D lighting, typography, and TikTok safe-zone geometry—leaving the agent to act strictly as a **Script & Storyboard Writer** behind two human **Director Gates**.
 
 ---
 
-## 3-Step Quickstart
+## 3-Command Quickstart
 
 ```bash
-git clone https://github.com/giornalo-cavallo/tactical-anime-motion.git
+git clone https://github.com/Hamzahxvi/tactical-anime-motion.git
 cd tactical-anime-motion
 npm install
 npm run doctor
 npm run demo
 ```
 
-1. **`npm install`** — Installs local `three`, `gsap`, `ajv`, `hyperframes`, and `sculta-3d`.
-2. **`npm run doctor`** — Verifies Node 22+, FFmpeg, Python 3.10+, HyperFrames CLI, Sculta 3D, and `.env` (printing OS-specific fixes if anything is missing).
-3. **`npm run demo`** — Generates an offline 5-second test brief, procedural prop, test voice audio, runs full QA + contact sheet (`project/preview-sheet.png`), and renders `renders/demo-draft.mp4`.
+- **Cross-platform:** Zero `.sh` scripts—all automation runs in Node.js (`.mjs`) and Python 3.10+.
+- **`npm run doctor`** verifies Node 22+, FFmpeg, Python 3.10+, HyperFrames CLI, Sculta 3D, and `.env` (printing OS-specific fixes if anything is missing).
+- **`npm run demo`** compiles the `originium-prism` 3D prop, loads the pre-baked natural English demo voiceover, runs the full QC + TikTok safe-zone gate, and outputs:
+  - `project/preview-sheet.png` — 4-frame contact sheet with the red TikTok safe-zone overlay (`x: 60..890, y: 240..1440`)
+  - `renders/demo-draft.mp4` — 1080×1920 30fps draft render with normalized `-14 LUFS` voice audio
 
 ---
 
-## Themes & Formats
+## The Studio Pipeline (6 Departments + 2 Director Gates)
+
+```mermaid
+flowchart TD
+    D1["1. Script & Storyboard<br/>project/brief.json"] --> G1{"DIRECTOR GATE 1<br/>Approve 3-6 beat shot list"}
+    G1 -->|approve| D2["2. Asset & Prop Dept<br/>prep_media.py + Sculta .sculta → .glb / .svg"]
+    D2 --> D3["3. Voice & Dialogue Sync<br/>voice.py: glossary → TTS → -14 LUFS → timings.json"]
+    D3 --> D4["4. Stage, Lighting & Compositing<br/>Locked engine/: Three.js PBR + RoomEnvironment +<br/>brushed noise + Fresnel rim + hf-seek"]
+    D4 --> D5["5. QC & Safe-Zone Desk<br/>qa.mjs: schema, 10-pattern lint, HyperFrames check,<br/>DOM bounds x:60..890 y:240..1440, preview-sheet.png"]
+    D5 --> G2{"DIRECTOR GATE 2<br/>Inspect & approve preview-sheet.png"}
+    G2 -->|draft / render| D6["6. Screening & Mastering<br/>npm run draft → npm run render (1080x1920 MP4)"]
+```
+
+### Department Breakdown
+1. **Script & Storyboard (`project/brief.json`)** — Validated against `schemas/brief.schema.json`. Stops at **Director Gate 1** until you approve the 3–6 beat shot list.
+2. **Asset & Prop Dept (`npm run prep` + `npm run props`)** — Resizes oversized character cutouts (`<= 1920px`), computes alpha head-safe offsets, and compiles watertight parametric `.sculta` props (`sculta-3d eval --strict`) into `prop.glb` + `prop.svg`.
+3. **Voice & Dialogue Sync (`npm run voice`)** — Applies `assets/glossary.json` (*Arknights*/*FGO* phonetics), synthesizes WAV, runs FFmpeg loudness normalization (`-14 LUFS`) + silence trim (`<= 0.35s`), and writes word-level `project/media/timings.json` **after** audio processing so captions never desync.
+4. **Stage, Lighting & Compositing (`engine/`)** — Locked 4-layer parallax stage driven by a single paused GSAP timeline (`window.__timelines[""]` + `hf-seek`). Lightweight Three.js PBR (`ACESFilmicToneMapping`, `RoomEnvironment`, seeded Mulberry32 brushed `roughnessMap`/`bumpMap`, smooth-normal Fresnel rim, `FogExp2`, radial contact AO, `shadowMap.enabled = false`, `devicePixelRatio = 1`).
+5. **QC & Safe-Zone Desk (`npm run qa`)** — Enforces JSON Schema, 10 banned-code patterns (`requestAnimationFrame`, `Date.now(`, `Math.random(`, `shadowMap.enabled = true`, `EffectComposer`, `Reflector`, `UnrealBloomPass`, `SSAOPass`, `transmission:`, `fonts.googleapis.com`), `hyperframes lint`, `hyperframes check --json`, audio bounds (`1s–60s`), strict DOM bounding-box checks inside `x: 60..890, y: 240..1440`, and builds `project/preview-sheet.png`. Stops at **Director Gate 2**.
+6. **Screening & Mastering (`npm run preview` / `npm run draft` / `npm run render`)** — Live studio preview, fast draft MP4 (`--quality draft`), or delivery master (`--quality delivery`) at 1080×1920.
+
+---
+
+## Who Touches What (Role Split)
+
+| Directory / File | Owner | Editable by AI Agent? | Purpose |
+| :--- | :--- | :---: | :--- |
+| `project/brief.json` | Script & Storyboard | **YES (only file)** | Storyboard, beats, stats, theme, prop, handle, voice lines |
+| `project/media/` | Asset & Voice Depts | Generated / User art | Cutout PNG, compiled `prop.glb`/`prop.svg`, `voice.wav`, `timings.json` |
+| `engine/` | Stage & Lighting | **LOCKED** | Deterministic HyperFrames + Three.js PBR renderer & theme tokens |
+| `scripts/` | Pipeline & QC | **LOCKED** | Cross-platform automation, TTS, media prep, QA & DOM safe-zone gate |
+| `props/` | Prop Dept | **LOCKED** | Watertight parametric Sculta 3D `.sculta` prop scripts |
+| `schemas/` | Studio Standards | **LOCKED** | Strict Draft 2020-12 JSON Schema contract (`brief.schema.json`) |
+| `skills/tactical-motion/SKILL.md` | Antigravity Director | **LOCKED** | Zero-guesswork state machine enforcing Gate 1 & Gate 2 |
+
+---
+
+## Themes, Formats & Safe Escape Hatches
 
 ### Themes (`engine/themes.json`)
-| Theme | Palette | Aesthetic |
+| Theme | Core Palette | Visual Direction |
 | :--- | :--- | :--- |
-| `arknights` | Graphite `#111317` / Paper `#ECEEF1` / Hazard Yellow `#FFD84A` | Rhodes Island tactical dossier, blueprint grid, chamfered monoliths |
-| `fgo` | Obsidian `#0B0E14` / Parchment `#E8E6DF` / Arcane Gold `#D4AF37` | Chaldea Saint Graph frame, serif display typography, metallic gold accents |
-| `anime` | Matte Charcoal `#0F1115` / Off-White `#F5F5F2` / Customizable accent | Editorial frame breakdown with `custom_accent_hex` support |
+| `arknights` | Graphite `#111317` / Paper `#ECEEF1` / Hazard Yellow `#FFD84A` | Rhodes Island tactical dossier, cool gunmetal PBR, blueprint grid |
+| `fgo` | Obsidian `#0B0E14` / Parchment `#E8E6DF` / Arcane Gold `#D4AF37` | Chaldea Saint Graph framing, serif display type, metallic gold rim |
+| `anime` | Matte Charcoal `#0F1115` / Off-White `#F5F5F2` / Customizable accent | Editorial frame breakdown with custom accent support |
 
-### Formats (`schemas/brief.schema.json`)
-- **`dossier`** — Operator / Servant profile breakdown with tactical stat readouts per beat.
-- **`versus`** — Head-to-head kit or matchup comparison with crisp side-by-side stat bars.
-- **`brief`** — Tight 3–6 beat lore, banner, or mechanics summary.
-
-### Reusable Sculta 3D Props (`props/`)
-- `originium-prism` — Faceted hexagonal Originium-inspired crystal prism
-- `saint-graph-frame` — Layered chamfered Saint Graph frame
-- `tactical-monolith` — Slotted Rhodes-style tactical slab
-- `summoning-ring` — Precision concentric summoning torus with alignment notches
-- `custom` — Load your own `.glb` via `custom_glb_path`
+### Formats & Parametric Props
+- **Formats:** `dossier` (operator/servant breakdown with stat bar) · `versus` (head-to-head matchup) · `brief` (tight lore/mechanics summary)
+- **Props (`props/`):** `originium-prism` · `saint-graph-frame` · `tactical-monolith` · `summoning-ring` · `custom`
+- **Safe Power-User Escape Hatches in `project/brief.json`:**
+  - `handle` — Top-right HUD handle or label (defaults to `HAMZAHXVI`)
+  - `custom_accent_hex` — 6-digit hex override (e.g. `#38BDF8`)
+  - `custom_glb_path` — Local `.glb` path when `sculta_prop: "custom"`
+  - `bgm_path` — Optional local background music track
+  - `character_png` — Optional transparent cutout portrait
 
 ---
 
-## Pipeline Commands
+## Voice Department Matrix
 
-| Command | What It Does |
-| :--- | :--- |
-| `npm run doctor` | Environment health check with Windows/macOS/Linux install fixes |
-| `npm run prep` | Validates `character_png`, resizes >1920px height, checks alpha & computes head-safe bounding box |
-| `npm run voice` | Applies `assets/glossary.json`, synthesizes TTS, normalizes to `-14 LUFS`, trims silence `<= 0.35s`, writes `project/media/timings.json` |
-| `npm run props` | Compiles the selected `.sculta` prop via `sculta-3d eval --strict` into `project/media/prop.glb` + `project/media/prop.svg` |
-| `npm run qa` | Schema validation, banned-pattern engine lint, `hyperframes lint` + `hyperframes check --json`, audio duration check (`1s–60s`), and 4-frame safe-zone `project/preview-sheet.png` |
-| `npm run preview` | Opens the live HyperFrames preview studio |
-| `npm run draft` | Fast draft MP4 render (`--quality draft`) into `renders/` |
-| `npm run render` | Production delivery MP4 render (`--quality delivery`) into `renders/` |
+Copy `.env.example` to `.env` and select `TTS_PROVIDER`:
 
----
+| Provider | Cost / Quota | Offline? | `.env` Requirement | Notes |
+| :--- | :--- | :---: | :--- | :--- |
+| `kokoro` *(default)* | **0 API tokens** (Apache-2.0) | Yes | None (`KOKORO_VOICE=af_heart`) | Local Kokoro-82M via Python `kokoro` or `hyperframes tts` |
+| `chirp3` | **0 LLM tokens** (1M free chars/mo on GCP) | No | `GOOGLE_APPLICATION_CREDENTIALS` | Google Cloud Chirp 3: HD (`en-US-Chirp3-HD-Charon`) |
+| `gemini-lite` | Low-cost Gemini TTS | No | `GEMINI_API_KEY` | Uses `gemini-3.8-flash-lite-tts` |
+| `gemini` | Standard Gemini TTS | No | `GEMINI_API_KEY` | Uses `gemini-2.5-flash-preview-tts` |
 
-## TTS Provider Setup
-
-Copy `.env.example` to `.env`:
-
-- **`kokoro` (Default — Offline, Zero API Keys):** Uses local Kokoro-82M (`pip install kokoro soundfile` or `npx hyperframes tts`).
-- **`chirp3` (Google Cloud Chirp 3: HD):** Set `TTS_PROVIDER=chirp3` and `GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json` (`pip install google-cloud-texttospeech`).
-- **`gemini-lite` (`gemini-3.8-flash-lite-tts`):** Set `TTS_PROVIDER=gemini-lite` and `GEMINI_API_KEY=...`.
-- **`gemini` (`gemini-2.5-flash-preview-tts`):** Set `TTS_PROVIDER=gemini` and `GEMINI_API_KEY=...`.
-
-Pronunciation overrides for *Arknights* and *FGO* terms (e.g., `Wiš'adel`, `Kal'tsit`, `Chaldea`, `Originium`) live in [`assets/glossary.json`](assets/glossary.json).
+Pronunciation overrides for *Arknights* and *FGO* names (`Wiš'adel`, `Kal'tsit`, `Chaldea`, `Originium`, `Młynar`, etc.) live in [`assets/glossary.json`](assets/glossary.json).
 
 ---
 
-## Antigravity Usage Guide
+## Troubleshooting & FAQ
 
-This repository ships with a strict zero-guesswork Antigravity skill at [`skills/tactical-motion/SKILL.md`](skills/tactical-motion/SKILL.md).
-
-1. Tell Antigravity what video you want (e.g., *"Make an Arknights dossier on Wiš'adel using `project/media/wisadel.png`"*).
-2. **Gate 1:** The agent proposes a 3–6 beat shot list and **stops** until you reply `approve`.
-3. **Asset Build & Gate 2:** The agent writes `project/brief.json` (never touching `engine/`, `scripts/`, `props/`, or `schemas/`), runs `prep`, `props`, `voice`, and `qa`, shows you `project/preview-sheet.png` with the red TikTok safe-zone overlay, and **stops** for your final approval.
-4. **Render:** Once approved, the agent runs `npm run draft` or `npm run render`.
+- **Why did `npm run qa` fail a safe-zone check?**
+  Every foreground UI box (`.hud-top`, `#beat-card`, `#subtitle`) is audited via `hyperframes snapshot --elements` against TikTok's strict safe zone (`x: 60..890, y: 240..1440`). Keep `title <= 24` chars, `subtitle <= 48` chars, and `headline <= 28` chars.
+- **Why does `npm run voice` fail on `chirp3` or `gemini-lite`?**
+  Check `.env` for `GOOGLE_APPLICATION_CREDENTIALS` (Chirp 3) or `GEMINI_API_KEY` (Gemini). For zero-key offline synthesis, set `TTS_PROVIDER=kokoro`.
+- **Where are my rendered videos?**
+  Drafts and masters are written to git-ignored `renders/` (`renders/<slug>-draft.mp4`, `renders/<slug>-delivery.mp4`).
 
 ---
 
-## License
+## Licensing & Credits
 
-MIT — see [`LICENSE`](LICENSE). Zero copyrighted game assets are included; see [`CREDITS.md`](CREDITS.md).
+- **Code:** MIT License ([`LICENSE`](LICENSE)).
+- **Assets:** Zero copyrighted game art, voice lines, or BGM are shipped in this repository. Demo audio, SIL OFL font placeholders, and CC0 SFX notes are documented in [`CREDITS.md`](CREDITS.md).

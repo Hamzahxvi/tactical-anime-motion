@@ -20,10 +20,10 @@
       --font-mono: 'Courier New', monospace;
       --font-body: system-ui, sans-serif;
 
-      /* TikTok 9:16 Safe Zone (1080x1920) */
-      --safe-top: 220px;
-      --safe-bottom: 420px;
-      --safe-right: 160px;
+      /* Strict TikTok 9:16 Safe Zone (1080x1920 -> x: 60..890, y: 240..1440) */
+      --safe-top: 240px;
+      --safe-bottom: 480px;
+      --safe-right: 190px;
       --safe-left: 60px;
     }
 
@@ -146,7 +146,8 @@
     .hud-top {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 10px;
+      max-width: 830px;
     }
 
     .hud-meta-row {
@@ -154,9 +155,9 @@
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid var(--hairline);
-      padding-bottom: 10px;
+      padding-bottom: 8px;
       font-family: var(--font-mono);
-      font-size: 18px;
+      font-size: 17px;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--muted);
@@ -185,14 +186,14 @@
     .title-block {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding-left: 18px;
+      gap: 6px;
+      padding-left: 16px;
       border-left: 4px solid var(--accent);
     }
 
     #hud-title {
       font-family: var(--font-display);
-      font-size: 62px;
+      font-size: 56px;
       font-weight: 700;
       line-height: 1.02;
       letter-spacing: -0.02em;
@@ -204,7 +205,7 @@
       font-family: var(--font-mono);
       font-size: 28px;
       font-weight: 500;
-      line-height: 1.24;
+      line-height: 1.2;
       letter-spacing: 0.04em;
       color: var(--muted);
     }
@@ -214,18 +215,21 @@
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
-      padding-bottom: 24px;
-      gap: 16px;
+      padding-bottom: 12px;
+      gap: 12px;
+      max-width: 830px;
     }
 
     .beat-card {
+      width: 100%;
+      max-width: 830px;
       background: var(--surface);
       border: 1px solid var(--hairline);
       border-left: 4px solid var(--accent);
-      padding: 20px 24px;
+      padding: 14px 20px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 8px;
     }
 
     .beat-header-row {
@@ -233,7 +237,7 @@
       align-items: center;
       justify-content: space-between;
       font-family: var(--font-mono);
-      font-size: 17px;
+      font-size: 16px;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--accent);
@@ -241,9 +245,9 @@
 
     #beat-headline {
       font-family: var(--font-display);
-      font-size: 40px;
+      font-size: 36px;
       font-weight: 700;
-      line-height: 1.1;
+      line-height: 1.08;
       letter-spacing: -0.01em;
       color: var(--ink);
     }
@@ -253,7 +257,7 @@
       align-items: baseline;
       justify-content: space-between;
       border-top: 1px solid var(--hairline);
-      padding-top: 12px;
+      padding-top: 8px;
       gap: 16px;
     }
 
@@ -263,7 +267,7 @@
 
     #stat-label {
       font-family: var(--font-mono);
-      font-size: 18px;
+      font-size: 17px;
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--muted);
@@ -271,7 +275,7 @@
 
     #stat-value {
       font-family: var(--font-mono);
-      font-size: 32px;
+      font-size: 30px;
       font-weight: 700;
       color: var(--accent);
       letter-spacing: 0.02em;
@@ -290,26 +294,36 @@
     .hud-bottom {
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 10px;
+      max-width: 830px;
     }
 
-    /* Clean 3-5 word phrase captions inside TikTok safe zone */
-    #caption-box {
-      min-height: 98px;
+    /* Clean 3-5 word phrase captions inside strict TikTok safe zone (x <= 890, y <= 1440) */
+    #subtitle {
+      width: 100%;
+      max-width: 830px;
+      min-height: 82px;
+      max-height: 112px;
       display: flex;
       align-items: center;
       background: var(--bg);
       border: 1px solid var(--hairline);
-      padding: 18px 22px;
+      padding: 14px 18px;
+      overflow: hidden;
     }
 
     #caption-text {
       font-family: var(--font-display);
-      font-size: 38px;
+      font-size: 34px;
       font-weight: 700;
-      line-height: 1.2;
+      line-height: 1.18;
       letter-spacing: -0.01em;
       color: var(--ink);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
     }
 
     #caption-text .word-active {
@@ -376,8 +390,8 @@
       letter-spacing: 0.08em;
     }
 
-    .sz-label-top { top: 180px; left: 68px; }
-    .sz-label-bottom { bottom: 382px; left: 68px; }
+    .sz-label-top { top: 202px; left: 68px; }
+    .sz-label-bottom { bottom: 442px; left: 68px; }
     .sz-label-right { top: 940px; right: 14px; writing-mode: vertical-rl; }
   </style>
 
@@ -426,7 +440,7 @@
             <span class="hud-accent-pip"></span>
             <span id="hud-theme-label" data-layout-ignore>RHODES ISLAND // TACTICAL</span>
           </span>
-          <span id="hud-handle" class="hud-handle" data-layout-ignore>@Giornalo Cavallo</span>
+          <span id="hud-handle" class="hud-handle" data-layout-ignore>HAMZAHXVI</span>
         </div>
         <div class="title-block">
           <h1 id="hud-title">TACTICAL DOSSIER</h1>
@@ -449,7 +463,7 @@
       </main>
 
       <footer class="hud-bottom">
-        <div id="caption-box">
+        <div id="subtitle">
           <p id="caption-text"></p>
         </div>
         <div class="progress-track">
@@ -464,9 +478,9 @@
       <div class="sz-mask sz-bottom"></div>
       <div class="sz-mask sz-left"></div>
       <div class="sz-mask sz-right"></div>
-      <span class="sz-label sz-label-top">TIKTOK TOP SAFE ZONE (220px)</span>
-      <span class="sz-label sz-label-bottom">TIKTOK BOTTOM SAFE ZONE (420px)</span>
-      <span class="sz-label sz-label-right">RIGHT UI (160px)</span>
+      <span class="sz-label sz-label-top">TIKTOK TOP SAFE ZONE (240px)</span>
+      <span class="sz-label sz-label-bottom">TIKTOK BOTTOM SAFE ZONE (480px)</span>
+      <span class="sz-label sz-label-right">RIGHT UI (190px)</span>
     </div>
 
     <!-- Voiceover Audio Track -->

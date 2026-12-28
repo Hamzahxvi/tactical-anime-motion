@@ -15,19 +15,19 @@
     "fontMono": "'Courier New', monospace",
     "fontBody": "system-ui, sans-serif",
     "material": {
-      "color": "#232830",
-      "emissive": "#292208",
-      "metalness": 0.72,
-      "roughness": 0.32
+      "color": "#1B2028",
+      "emissive": "#07090D",
+      "metalness": 0.82,
+      "roughness": 0.28
     },
     "wireframeAccent": "#FFD84A",
     "lighting": {
-      "keyColor": "#FFF6D6",
-      "keyIntensity": 2.4,
+      "keyColor": "#EEF4FF",
+      "keyIntensity": 2.6,
       "rimColor": "#FFD84A",
-      "rimIntensity": 1.6,
-      "fillColor": "#9BB0C9",
-      "fillIntensity": 0.9
+      "rimIntensity": 1.8,
+      "fillColor": "#8FA6C4",
+      "fillIntensity": 0.95
     }
   },
   "fgo": {

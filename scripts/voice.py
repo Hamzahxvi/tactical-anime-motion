@@ -74,20 +74,29 @@ def synth_kokoro(text: str, out_wav: Path) -> None:
     except ImportError:
         pass
 
-    # Strategy 2: Local HyperFrames Kokoro-82M CLI fallback
-    npx_bin = "npx.cmd" if os.name == "nt" else "npx"
-    res = subprocess.run(
-        [npx_bin, "--no-install", "hyperframes", "tts", text, "--voice", voice, "--output", str(out_wav)],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        shell=(os.name == "nt"),
-    )
+    # Strategy 2: Local HyperFrames Kokoro-82M CLI fallback (cross-platform, space-safe)
+    hf_bin = ROOT / "node_modules" / "hyperframes" / "bin" / "hyperframes.mjs"
+    txt_file = out_wav.with_suffix(".txt")
+    txt_file.write_text(text, encoding="utf-8")
+    if hf_bin.exists():
+        cmd = ["node", str(hf_bin), "tts", "--text-file", str(txt_file), "--voice", voice, "--output", str(out_wav)]
+        res = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+    else:
+        npx_bin = "npx.cmd" if os.name == "nt" else "npx"
+        res = subprocess.run(
+            [npx_bin, "-y", "hyperframes", "tts", "--text-file", str(txt_file), "--voice", voice, "--output", str(out_wav)],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            shell=(os.name == "nt"),
+        )
     if res.returncode == 0 and out_wav.exists() and out_wav.stat().st_size > 44:
         return
 
+    err_tail = (res.stderr or res.stdout or "").strip().splitlines()
+    detail = f" ({err_tail[-1]})" if err_tail else ""
     print(
-        "Error: Kokoro TTS is not installed. Run `pip install kokoro soundfile` or `npx hyperframes models install kokoro`.",
+        f"Error: Kokoro TTS failed{detail}. Run `pip install kokoro soundfile` or ensure `hyperframes` is installed.",
         file=sys.stderr,
     )
     sys.exit(1)
@@ -193,7 +202,7 @@ def synth_gemini(text: str, out_wav: Path, model_name: str) -> None:
 
 
 def process_audio_ffmpeg(in_wav: Path, out_wav: Path) -> None:
-    """Loudness normalize to -14 LUFS and trim internal/edge silences to <= 0.35s."""
+    """Loudness normalize to -14 LUFS and trim internal/edge silences to <= 0.35s (24 kHz mono WAV)."""
     af_chain = (
         "silenceremove=start_periods=1:start_duration=0.05:start_threshold=-42dB:"
         "stop_periods=-1:stop_duration=0.35:stop_threshold=-42dB,"
@@ -208,7 +217,7 @@ def process_audio_ffmpeg(in_wav: Path, out_wav: Path) -> None:
             "-af",
             af_chain,
             "-ar",
-            "48000",
+            "24000",
             "-ac",
             "1",
             "-c:a",
@@ -265,7 +274,8 @@ def main() -> None:
         sys.exit(1)
 
     MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-    gap_sec = 0.18
+    lead_in_sec = 0.16
+    gap_sec = 0.20
 
     with tempfile.TemporaryDirectory(prefix="tam-voice-") as tmp_dir:
         tmp = Path(tmp_dir)
@@ -274,11 +284,23 @@ def main() -> None:
         all_words: list[dict] = []
         cursor = 0.0
 
-        # Pre-generate a clean 0.18s silence spacer at 48kHz mono PCM16
+        # Pre-generate clean lead-in and beat-gap silence spacers at 24 kHz mono PCM16
+        lead_wav = tmp / "lead.wav"
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono",
+                "-t", str(lead_in_sec), "-c:a", "pcm_s16le", str(lead_wav),
+            ],
+            capture_output=True,
+            check=True,
+        )
+        processed_files.append(lead_wav)
+        cursor += lead_in_sec
+
         gap_wav = tmp / "gap.wav"
         subprocess.run(
             [
-                "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono",
+                "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono",
                 "-t", str(gap_sec), "-c:a", "pcm_s16le", str(gap_wav),
             ],
             capture_output=True,
@@ -329,7 +351,7 @@ def main() -> None:
         res = subprocess.run(
             [
                 "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
-                "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", str(OUT_WAV),
+                "-c:a", "pcm_s16le", "-ar", "24000", "-ac", "1", str(OUT_WAV),
             ],
             capture_output=True,
             text=True,

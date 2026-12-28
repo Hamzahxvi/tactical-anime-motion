@@ -1,0 +1,128 @@
+{
+  "provider": "kokoro",
+  "duration": 9.628,
+  "lufs_target": -14,
+  "max_silence_sec": 0.35,
+  "beats": [
+    {
+      "id": "deploy-frame",
+      "start": 0.16,
+      "end": 3.217,
+      "duration": 3.057
+    },
+    {
+      "id": "sculta-stage",
+      "start": 3.417,
+      "end": 6.288,
+      "duration": 2.871
+    },
+    {
+      "id": "voice-lock",
+      "start": 6.488,
+      "end": 9.628,
+      "duration": 3.14
+    }
+  ],
+  "words": [
+    {
+      "word": "Deterministic",
+      "start": 0.16,
+      "end": 1.043
+    },
+    {
+      "word": "frames",
+      "start": 1.043,
+      "end": 1.451
+    },
+    {
+      "word": "keep",
+      "start": 1.451,
+      "end": 1.722
+    },
+    {
+      "word": "every",
+      "start": 1.722,
+      "end": 2.062
+    },
+    {
+      "word": "transition",
+      "start": 2.062,
+      "end": 2.741
+    },
+    {
+      "word": "sharp.",
+      "start": 2.741,
+      "end": 3.217
+    },
+    {
+      "word": "Sculta",
+      "start": 3.417,
+      "end": 3.808
+    },
+    {
+      "word": "builds",
+      "start": 3.808,
+      "end": 4.2
+    },
+    {
+      "word": "clean",
+      "start": 4.2,
+      "end": 4.526
+    },
+    {
+      "word": "geometry",
+      "start": 4.526,
+      "end": 5.048
+    },
+    {
+      "word": "without",
+      "start": 5.048,
+      "end": 5.505
+    },
+    {
+      "word": "heavy",
+      "start": 5.505,
+      "end": 5.831
+    },
+    {
+      "word": "bloat.",
+      "start": 5.831,
+      "end": 6.288
+    },
+    {
+      "word": "Captions",
+      "start": 6.488,
+      "end": 7.046
+    },
+    {
+      "word": "lock",
+      "start": 7.046,
+      "end": 7.325
+    },
+    {
+      "word": "directly",
+      "start": 7.325,
+      "end": 7.884
+    },
+    {
+      "word": "to",
+      "start": 7.884,
+      "end": 8.023
+    },
+    {
+      "word": "normalized",
+      "start": 8.023,
+      "end": 8.721
+    },
+    {
+      "word": "voice",
+      "start": 8.721,
+      "end": 9.07
+    },
+    {
+      "word": "timing.",
+      "start": 9.07,
+      "end": 9.628
+    }
+  ]
+}
